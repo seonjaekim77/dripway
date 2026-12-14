@@ -9,20 +9,20 @@ export default function Header() {
 
   return (
     <nav className="fixed top-0 w-full z-50 bg-black/80 backdrop-blur-md border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-2 whitespace-nowrap">
-        <Link href="/" className="flex items-center group shrink-0">
+      <div className="max-w-7xl mx-auto px-3 md:px-6 h-14 md:h-16 flex items-center justify-between gap-2">
+        <Link href="/" className="flex items-center shrink-0">
           <img
             src="/logo.png"
             alt="DRIPWAY"
-            className="h-7 md:h-9 w-auto drop-shadow-[0_0_12px_rgba(229,9,20,0.65)] group-hover:drop-shadow-[0_0_20px_rgba(229,9,20,0.95)] transition"
+            className="h-7 md:h-9 w-auto drop-shadow-[0_0_12px_rgba(229,9,20,0.65)]"
           />
         </Link>
 
-        <div className="flex items-center gap-2.5 sm:gap-4 md:gap-7 text-[11px] sm:text-xs md:text-sm font-semibold tracking-tight md:tracking-wide">
-          <Link href="/" className="hover:text-[#ff1e1e] transition">홈</Link>
-          <Link href="/shop" className="hover:text-[#ff1e1e] transition">쇼핑</Link>
-          <Link href="/brands" className="hover:text-[#ff1e1e] transition">브랜드</Link>
-          <Link href="/about" className="hover:text-[#ff1e1e] transition">소개</Link>
+        <div className="flex items-center gap-2 sm:gap-4 md:gap-7 text-[11px] sm:text-xs md:text-sm font-semibold">
+          <Link href="/" className="whitespace-nowrap hover:text-[#ff1e1e] transition">홈</Link>
+          <Link href="/shop" className="whitespace-nowrap hover:text-[#ff1e1e] transition">쇼핑</Link>
+          <Link href="/brands" className="whitespace-nowrap hover:text-[#ff1e1e] transition">브랜드</Link>
+          <Link href="/about" className="whitespace-nowrap hover:text-[#ff1e1e] transition">소개</Link>
         </div>
 
         <div className="flex items-center gap-2 md:gap-5 text-[11px] md:text-sm shrink-0">
@@ -35,7 +35,7 @@ export default function Header() {
 
           <Link
             href={user ? '/account' : '/login'}
-            className="font-semibold hover:text-[#ff1e1e] transition"
+            className="font-semibold whitespace-nowrap hover:text-[#ff1e1e] transition"
           >
             {ready && user ? '마이페이지' : '로그인'}
           </Link>
