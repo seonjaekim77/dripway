@@ -1,6 +1,6 @@
 export const metadata: Metadata = {
   metadataBase: new URL('https://dripway-7wyx.vercel.app'),
-  title: {
+  title: {'드립웨이 DRIPWAY | 고퀄리티 레플리카 스트릿웨어',
     default: '드립웨이 DRIPWAY | 고퀄리티 레플리카 스트릿웨어',
     template: '%s | 드립웨이 DRIPWAY',
   },
