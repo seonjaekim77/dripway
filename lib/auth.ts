@@ -56,7 +56,8 @@ export function useAuth() {
     };
   }, []);
 
-  function signup(name: string, email: string, _password: string) {
+  function signup(name: string, email: string, password: string) {
+    void password;
     const users = loadUsers();
     const existing = users[email];
     const u: User = existing
@@ -68,7 +69,8 @@ export function useAuth() {
     writeSession(u);
   }
 
-  function login(email: string, _password: string) {
+  function login(email: string, password: string) {
+    void password;
     const users = loadUsers();
     const found = users[email];
     const u: User =
