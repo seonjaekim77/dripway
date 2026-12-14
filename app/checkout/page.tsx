@@ -1,195 +1,199 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useCart } from '@/lib/cart';
-import { useAuth } from '@/lib/auth';
-import { useOrders } from '@/lib/orders';
+import { products } from '@/lib/data';
+import WishlistButton from '@/app/components/WishlistButton';
 
-export default function CheckoutPage() {
-  const { items, total: subtotal, clear, ready } = useCart();
-  const { user, ready: authReady, markCouponUsed, addPoints } = useAuth();
-  const { orders, ready: ordersReady, create } = useOrders();
-  const router = useRouter();
-
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [couponInput, setCouponInput] = useState('');
-  const [couponApplied, setCouponApplied] = useState(false);
+export default function Home() {
+  const featured = products.slice(0, 2);
+  const heroItems = products.slice(0, 2);
+  const [idx, setIdx] = useState(0);
 
   useEffect(() => {
-    if (!ordersReady) return;
-    if (orders.length > 0) {
-      const last = orders[0];
-      setName(last.name || '');
-      setPhone(last.phone || '');
-      setAddress(last.address || '');
-    } else if (user) {
-      setName(user.name || '');
-    }
-  }, [ordersReady, orders, user]);
+    if (heroItems.length < 2) return;
+    const timer = setInterval(() => {
+      setIdx((prev) => (prev + 1) % heroItems.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [heroItems.length]);
 
-  if (!ready || !authReady || !ordersReady) {
-    return <div className="pt-32 text-center text-gray-500">로딩...</div>;
-  }
-
-  if (!user) {
-    return (
-      <div className="pt-32 max-w-md mx-auto px-6 text-center">
-        <p className="text-gray-400 mb-6">주문하려면 로그인이 필요합니다.</p>
-        <Link href="/login" className="btn-blood inline-block px-8 py-4 rounded-sm">
-          로그인하기 →
-        </Link>
-      </div>
-    );
-  }
-
-  if (items.length === 0) {
-    return (
-      <div className="pt-32 max-w-md mx-auto px-6 text-center">
-        <p className="text-gray-400 mb-6">장바구니가 비어 있습니다.</p>
-        <Link href="/shop" className="btn-blood inline-block px-8 py-4 rounded-sm">
-          쇼핑하러 가기 →
-        </Link>
-      </div>
-    );
-  }
-
-  const shipping = subtotal >= 50000 ? 0 : 3000;
-  const discount = couponApplied ? Math.min(5000, subtotal) : 0;
-  const total = subtotal + shipping - discount;
-
-  function applyCoupon() {
-    const code = couponInput.trim().toUpperCase();
-    if (!code) return;
-    if (user && user.coupon === code && !user.couponUsed) {
-      setCouponApplied(true);
-      alert('쿠폰이 적용되었습니다. (5,000원 할인)');
-    } else {
-      setCouponApplied(false);
-      alert('사용할 수 없는 쿠폰입니다.');
-    }
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user) return;
-    if (!name.trim() || !phone.trim() || !address.trim()) {
-      alert('이름, 연락처, 주소를 모두 입력해 주세요.');
-      return;
-    }
-    const order = create({
-      email: user.email,
-      items,
-      subtotal,
-      discount,
-      shipping,
-      total,
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      coupon: couponApplied ? user.coupon : undefined,
-    });
-    if (couponApplied) markCouponUsed();
-    addPoints(Math.floor(total * 0.01));
-    clear();
-    alert(`주문이 완료되었습니다. 주문번호 ${order.id}`);
-    router.push('/account');
-  }
+  const current = heroItems[idx];
 
   return (
-    <div className="pt-24 max-w-5xl mx-auto px-6 pb-24">
-      <p className="text-xs tracking-[0.3em] text-[#ff1e1e] mb-3">CHECKOUT</p>
-      <h1 className="text-4xl font-black italic mb-10">주문 / 결제</h1>
+    <div>
+      <section className="relative min-h-screen flex items-center overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-black via-black to-[#140002] z-0" />
+        <div className="absolute -right-32 top-1/2 -translate-y-1/2 w-[760px] h-[760px] rounded-full bg-red-700/25 blur-[160px] z-0" />
+        <div className="absolute left-1/4 bottom-0 w-[500px] h-[500px] rounded-full bg-red-900/20 blur-[140px] z-0" />
 
-      <div className="grid md:grid-cols-[1fr_380px] gap-10">
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="relative z-10 max-w-7xl mx-auto px-5 md:px-6 pt-24 pb-16 w-full grid md:grid-cols-2 gap-10 md:gap-12 items-center">
           <div>
-            <label className="block text-xs text-gray-400 mb-2">이름</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="홍길동"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-400 mb-2">연락처</label>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="010-0000-0000"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-400 mb-2">배송지 주소</label>
-            <input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="서울시 ..."
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-gray-400 mb-2">쿠폰 코드</label>
-            <div className="flex gap-2">
-              <input
-                value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value)}
-                className="flex-1 bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-                placeholder="DRIP5000"
+            <p className="text-[10px] md:text-xs tracking-[0.25em] md:tracking-[0.35em] text-[#ff1e1e] mb-5 md:mb-6">
+              HIGH QUALITY REPLICA · STREET CULTURE
+            </p>
+            <div className="mb-6">
+              <img
+                src="/logo.png"
+                alt="DRIPWAY"
+                className="w-[260px] md:w-[520px] h-auto drop-shadow-[0_0_32px_rgba(229,9,20,0.6)]"
               />
-              <button type="button" onClick={applyCoupon} className="btn-ghost px-5 py-3 text-sm rounded-sm">
-                적용
-              </button>
             </div>
-            {couponApplied && <p className="text-xs text-[#ff1e1e] mt-2">쿠폰 적용됨 (-₩5,000)</p>}
+            <p className="text-base md:text-xl text-gray-200 max-w-xl mb-2">
+              프리미엄 레플리카 스트릿웨어
+            </p>
+            <p className="text-sm md:text-base text-gray-400 mb-8 md:mb-10">
+              글로벌 스트릿 브랜드를, 더 합리적인 가격으로.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/shop"
+                className="btn-blood inline-block px-6 md:px-8 py-3.5 md:py-4 rounded-sm whitespace-nowrap text-sm md:text-base"
+              >
+                지금 쇼핑하기 →
+              </Link>
+              <Link
+                href="/about"
+                className="btn-ghost inline-block px-6 md:px-8 py-3.5 md:py-4 rounded-sm whitespace-nowrap text-sm md:text-base"
+              >
+                브랜드 소개
+              </Link>
+            </div>
           </div>
 
-          <button type="submit" className="btn-blood w-full py-4 rounded-sm mt-4">
-            주문 완료하기
-          </button>
-        </form>
+          <div className="relative hidden md:block">
+            <div className="absolute inset-0 bg-red-700/20 blur-[80px] rounded-full" />
+            <div className="relative aspect-square bg-neutral-950 border border-white/10 rounded-sm overflow-hidden card-hover">
+              {heroItems.map((p, i) => (
+                <Link
+                  key={p.id}
+                  href={`/shop/${p.id}`}
+                  aria-label={p.name}
+                  className={`absolute inset-0 block transition-opacity duration-700 ease-in-out ${
+                    i === idx ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                </Link>
+              ))}
 
-        <aside className="border border-white/10 p-6 h-fit">
-          <h2 className="font-bold mb-4">주문 요약</h2>
-          <div className="space-y-3 text-sm">
-            {items.map((it) => (
-              <div key={`${it.id}-${it.size}`} className="flex justify-between gap-3">
-                <span className="text-gray-300">
-                  {it.name} / {it.size} × {it.qty}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+
+              <div className="absolute bottom-4 left-4 right-4 flex justify-between items-end pointer-events-none">
+                <div>
+                  <p className="text-[10px] tracking-[0.25em] text-[#ff1e1e]">FEATURED</p>
+                  <p className="text-sm font-bold">{current.name}</p>
+                </div>
+                <p className="text-sm font-bold">₩{current.price.toLocaleString()}</p>
+              </div>
+
+              <div className="absolute top-4 right-4 z-20 flex gap-2">
+                {heroItems.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setIdx(i)}
+                    aria-label={`상품 ${i + 1}`}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === idx ? 'w-6 bg-[#e50914]' : 'w-1.5 bg-white/40 hover:bg-white/70'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-[10px] tracking-[0.3em] text-gray-500 animate-pulse">
+          SCROLL ↓
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-5 md:px-6 py-20 md:py-24">
+        <div className="flex justify-between items-baseline mb-8 md:mb-10">
+          <h2 className="text-2xl md:text-3xl font-black italic">
+            BEST<span className="text-[#ff1e1e]">SELLER</span>
+          </h2>
+          <Link href="/shop" className="text-sm text-gray-400 hover:text-[#ff1e1e]">
+            전체 보기 →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+          {featured.map((p) => (
+            <Link key={p.id} href={`/shop/${p.id}`} className="group">
+              <div className="aspect-square bg-neutral-900 mb-3 overflow-hidden card-hover border border-white/10 rounded-sm relative">
+                <img
+                  src={p.image}
+                  alt={p.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition"
+                />
+                <WishlistButton
+                  id={p.id}
+                  className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/50 backdrop-blur text-white/80 hover:text-[#ff1e1e]"
+                />
+              </div>
+              <p className="text-xs text-gray-500">{p.brand}</p>
+              <p className="font-medium text-xs md:text-sm">{p.name}</p>
+              <div className="flex items-center justify-between mt-1">
+                <p className="font-bold text-sm md:text-base">₩{p.price.toLocaleString()}</p>
+                <span className="text-[10px] border border-[#ff1e1e]/60 text-[#ff1e1e] px-1.5 py-0.5">
+                  레플리카
                 </span>
-                <span>₩{(it.price * it.qty).toLocaleString()}</span>
               </div>
-            ))}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-y border-white/10 py-10 bg-neutral-950">
+        <div className="max-w-7xl mx-auto px-5 md:px-6 flex flex-wrap items-center justify-center gap-4 md:gap-8 text-[10px] md:text-xs tracking-[0.2em] md:tracking-[0.3em] text-gray-500">
+          <span>DENIM TEARS</span>
+          <span className="text-[#ff1e1e]">·</span>
+          <span>SP5DER</span>
+          <span className="text-[#ff1e1e]">·</span>
+          <span>CORTEIZ</span>
+          <span className="text-[#ff1e1e]">·</span>
+          <span>CHROME HEARTS</span>
+        </div>
+      </section>
+
+      <footer className="border-t border-white/10 py-16">
+        <div className="max-w-7xl mx-auto px-5 md:px-6 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+          <div>
+            <p className="font-black italic mb-4">
+              DRIPWAY<span className="text-[#ff1e1e]">™</span>
+            </p>
+            <p className="text-gray-500">
+              HIGH QUALITY REPLICA.
+              <br />
+              STREET CULTURE. REDEFINED.
+            </p>
           </div>
-          <div className="border-t border-white/10 mt-5 pt-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-400">상품 금액</span>
-              <span>₩{subtotal.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">배송비</span>
-              <span>{shipping === 0 ? '무료' : `₩${shipping.toLocaleString()}`}</span>
-            </div>
-            {discount > 0 && (
-              <div className="flex justify-between text-[#ff1e1e]">
-                <span>쿠폰 할인</span>
-                <span>-₩{discount.toLocaleString()}</span>
-              </div>
-            )}
-            <div className="flex justify-between text-lg font-black border-t border-white/10 pt-3 mt-3">
-              <span>총 결제 금액</span>
-              <span>₩{total.toLocaleString()}</span>
-            </div>
+          <div>
+            <p className="font-bold mb-3">쇼핑</p>
+            <ul className="space-y-2 text-gray-400">
+              <li><Link href="/shop" className="hover:text-[#ff1e1e]">전체 상품</Link></li>
+              <li><Link href="/brands" className="hover:text-[#ff1e1e]">브랜드별</Link></li>
+              <li><Link href="/shop?sort=new" className="hover:text-[#ff1e1e]">신상품</Link></li>
+            </ul>
           </div>
-          <p className="text-[11px] text-gray-500 mt-4">
-            데모 결제입니다. 적립 예정: {Math.floor(total * 0.01).toLocaleString()} P
-          </p>
-        </aside>
-      </div>
+          <div>
+            <p className="font-bold mb-3">고객센터</p>
+            <ul className="space-y-2 text-gray-400">
+              <li><Link href="/about" className="hover:text-[#ff1e1e]">소개</Link></li>
+              <li><Link href="/shipping" className="hover:text-[#ff1e1e]">배송 및 교환/반품</Link></li>
+              <li><Link href="/terms" className="hover:text-[#ff1e1e]">이용약관</Link></li>
+              <li><Link href="/privacy" className="hover:text-[#ff1e1e]">개인정보처리방침</Link></li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-bold mb-3">고객센터 정보</p>
+            <p className="text-gray-500 text-xs leading-relaxed">
+              대표: 김선재
+              <br />
+              대표 전화번호: 010-8690-4635
+            </p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
