@@ -7,21 +7,21 @@ import { BANK } from '@/lib/bank';
 
 export default function CheckoutPage() {
   const { items, total: subtotal, clear, ready } = useCart();
-  const { user, ready: authReady, addPoints } = useAuth();
+  const { user, ready: authReady, markCouponUsed, addPoints } = useAuth();
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [addressDetail, setAddressDetail] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponApplied, setCouponApplied] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (user) setName((n) => n || user.name || '');
   }, [user]);
 
-  if (!ready || !authReady) {
-    return <div className="pt-32 text-center text-gray-500">로딩...</div>;
-  }
+  if (!ready || !authReady) return <div className="pt-32 text-center text-gray-500">로딩...</div>;
 
   if (!user) {
     return (
@@ -42,19 +42,32 @@ export default function CheckoutPage() {
   }
 
   const shipping = subtotal >= 50000 ? 0 : 3000;
-  const total = subtotal + shipping;
+  const discount = couponApplied ? Math.min(5000, subtotal) : 0;
+  const total = subtotal + shipping - discount;
+
+  function applyCoupon() {
+    if (!user) return;
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    if (user.coupon === code && !user.couponUsed) {
+      setCouponApplied(true);
+      alert('쿠폰이 적용되었습니다. (5,000원 할인)');
+    } else if (user.couponUsed) {
+      setCouponApplied(false);
+      alert('이미 사용한 쿠폰입니다.');
+    } else {
+      setCouponApplied(false);
+      alert('사용할 수 없는 쿠폰입니다.');
+    }
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
-
     if (busy) return;
 
     const u = user;
-    if (!u) {
-      alert('로그인이 필요합니다.');
-      return;
-    }
+    if (!u) { alert('로그인이 필요합니다.'); return; }
     if (!name.trim() || !phone.trim() || !address.trim()) {
       alert('이름, 연락처, 주소를 모두 입력해 주세요.');
       return;
@@ -76,19 +89,16 @@ export default function CheckoutPage() {
           address: fullAddress,
           items: items,
           subtotal: subtotal,
-          discount: 0,
+          discount: discount,
           shipping: shipping,
           total: total,
+          coupon: couponApplied ? u.coupon : undefined,
         }),
       });
 
       const text = await res.text();
       let data: any = {};
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { error: 'invalid response' };
-      }
+      try { data = JSON.parse(text); } catch { data = { error: 'invalid response' }; }
 
       if (!res.ok) {
         alert('주문 실패: ' + (data.error || 'unknown'));
@@ -96,6 +106,7 @@ export default function CheckoutPage() {
         return;
       }
 
+      if (couponApplied) markCouponUsed();
       addPoints(Math.floor(total * 0.01));
       localStorage.setItem('dripway_order_phone', phone.trim());
       const prev = JSON.parse(localStorage.getItem('dripway_order_ids') || '[]');
@@ -116,21 +127,18 @@ export default function CheckoutPage() {
         주문 후 안내되는 계좌로 {BANK.deadlineHours}시간 내 입금해 주세요. 입금 확인 후 배송이 시작됩니다.
       </p>
 
-      {/* 입금 계좌 — 크게 강조 */}
       <div className="border-2 border-[#e50914] bg-[#1a0000] p-5 md:p-6 mb-10 rounded-sm">
         <p className="text-[10px] tracking-[0.3em] text-[#ff1e1e] mb-3">DEPOSIT ACCOUNT</p>
         <div className="grid md:grid-cols-[1fr_auto] gap-4 items-center">
           <div>
             <p className="text-xl md:text-3xl font-black mb-1">{BANK.bank}</p>
-            <p className="text-2xl md:text-4xl font-black tracking-tight text-[#ff1e1e] mb-1">
-              {BANK.account}
-            </p>
+            <p className="text-2xl md:text-4xl font-black tracking-tight text-[#ff1e1e] mb-1">{BANK.account}</p>
             <p className="text-sm text-gray-400">예금주: {BANK.holder}</p>
           </div>
           <div className="text-sm text-gray-300 leading-relaxed md:text-right">
             <p>총 입금 금액</p>
             <p className="text-3xl md:text-4xl font-black text-white">₩{total.toLocaleString()}</p>
-            <p className="text-xs text-gray-500 mt-1">입금자명: 주문자 이름과 동일하게</p>
+            <p className="text-xs text-gray-500 mt-1">입금자명: {name || '주문자 이름'}</p>
           </div>
         </div>
       </div>
@@ -139,46 +147,39 @@ export default function CheckoutPage() {
         <form onSubmit={onSubmit} className="space-y-5">
           <div>
             <label className="block text-xs text-gray-400 mb-2">입금자명 / 주문자 이름</label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="홍길동"
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)}
+              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="홍길동" />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-2">연락처</label>
-            <input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="010-0000-0000"
-            />
+            <input value={phone} onChange={(e) => setPhone(e.target.value)}
+              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="010-0000-0000" />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-2">배송지 주소</label>
-            <input
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="서울시 ..."
-            />
+            <input value={address} onChange={(e) => setAddress(e.target.value)}
+              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="서울시 ..." />
           </div>
           <div>
             <label className="block text-xs text-gray-400 mb-2">상세 주소</label>
-            <input
-              value={addressDetail}
-              onChange={(e) => setAddressDetail(e.target.value)}
-              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
-              placeholder="아파트/동 호수, 호수 등"
-            />
+            <input value={addressDetail} onChange={(e) => setAddressDetail(e.target.value)}
+              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="아파트/동 호수" />
           </div>
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="btn-blood w-full py-4 rounded-sm mt-4 disabled:opacity-60"
-          >
+          <div>
+            <label className="block text-xs text-gray-400 mb-2">쿠폰 코드</label>
+            <div className="flex gap-2">
+              <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)}
+                className="flex-1 bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="DRIP5000" />
+              <button type="button" onClick={applyCoupon} className="btn-ghost px-5 py-3 text-sm rounded-sm">적용</button>
+            </div>
+            {user.coupon && !user.couponUsed && (
+              <p className="text-[11px] text-gray-500 mt-2">보유 쿠폰: {user.coupon} (5,000원 할인)</p>
+            )}
+            {couponApplied && <p className="text-xs text-[#ff1e1e] mt-1">쿠폰 적용됨 (-₩5,000)</p>}
+          </div>
+
+          <button type="submit" disabled={busy} className="btn-blood w-full py-4 rounded-sm mt-4 disabled:opacity-60">
             {busy ? '주문 처리 중...' : '주문하기 (무통장입금)'}
           </button>
         </form>
@@ -194,19 +195,16 @@ export default function CheckoutPage() {
             ))}
           </div>
           <div className="border-t border-white/10 mt-5 pt-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-400">상품 금액</span>
-              <span>₩{subtotal.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">배송비</span>
-              <span>{shipping === 0 ? '무료' : '₩' + shipping.toLocaleString()}</span>
-            </div>
+            <div className="flex justify-between"><span className="text-gray-400">상품 금액</span><span>₩{subtotal.toLocaleString()}</span></div>
+            <div className="flex justify-between"><span className="text-gray-400">배송비</span><span>{shipping === 0 ? '무료' : '₩' + shipping.toLocaleString()}</span></div>
+            {discount > 0 && (
+              <div className="flex justify-between text-[#ff1e1e]"><span>쿠폰 할인</span><span>-₩{discount.toLocaleString()}</span></div>
+            )}
             <div className="flex justify-between text-lg font-black border-t border-white/10 pt-3 mt-3">
-              <span>총 입금 금액</span>
-              <span>₩{total.toLocaleString()}</span>
+              <span>총 입금 금액</span><span>₩{total.toLocaleString()}</span>
             </div>
           </div>
+          <p className="text-[11px] text-gray-500 mt-4">적립 예정: {Math.floor(total * 0.01).toLocaleString()} P</p>
         </aside>
       </div>
     </div>
