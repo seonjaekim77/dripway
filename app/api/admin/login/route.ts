@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   const { password } = await req.json();
-  if (!process.env.ADMIN_PASSWORD || password !== process.env.ADMIN_PASSWORD) {
+  const adminPw = process.env.ADMIN_PASSWORD || '';
+  if (!adminPw || password !== adminPw) {
     return NextResponse.json({ error: 'wrong password' }, { status: 401 });
   }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set('dw_admin', password, {
+  res.cookies.set('dw_admin', 'ok', {
     httpOnly: true,
     secure: false,
     sameSite: 'lax',
