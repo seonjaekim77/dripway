@@ -12,6 +12,7 @@ export default function CheckoutPage() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [addressDetail, setAddressDetail] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -59,6 +60,10 @@ export default function CheckoutPage() {
       return;
     }
 
+    const fullAddress = addressDetail.trim()
+      ? address.trim() + ' ' + addressDetail.trim()
+      : address.trim();
+
     setBusy(true);
     try {
       const res = await fetch('/api/orders', {
@@ -68,7 +73,7 @@ export default function CheckoutPage() {
           name: name.trim(),
           phone: phone.trim(),
           email: u.email,
-          address: address.trim(),
+          address: fullAddress,
           items: items,
           subtotal: subtotal,
           discount: 0,
@@ -104,12 +109,31 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="pt-24 max-w-5xl mx-auto px-6 pb-24">
+    <div className="pt-24 max-w-5xl mx-auto px-5 md:px-6 pb-24">
       <p className="text-xs tracking-[0.3em] text-[#ff1e1e] mb-3">CHECKOUT</p>
       <h1 className="text-4xl font-black italic mb-4">주문 / 무통장입금</h1>
       <p className="text-sm text-gray-400 mb-10">
-        주문 후 안내되는 계좌로 {BANK.deadlineHours}시간 내 입금해 주세요.
+        주문 후 안내되는 계좌로 {BANK.deadlineHours}시간 내 입금해 주세요. 입금 확인 후 배송이 시작됩니다.
       </p>
+
+      {/* 입금 계좌 — 크게 강조 */}
+      <div className="border-2 border-[#e50914] bg-[#1a0000] p-5 md:p-6 mb-10 rounded-sm">
+        <p className="text-[10px] tracking-[0.3em] text-[#ff1e1e] mb-3">DEPOSIT ACCOUNT</p>
+        <div className="grid md:grid-cols-[1fr_auto] gap-4 items-center">
+          <div>
+            <p className="text-xl md:text-3xl font-black mb-1">{BANK.bank}</p>
+            <p className="text-2xl md:text-4xl font-black tracking-tight text-[#ff1e1e] mb-1">
+              {BANK.account}
+            </p>
+            <p className="text-sm text-gray-400">예금주: {BANK.holder}</p>
+          </div>
+          <div className="text-sm text-gray-300 leading-relaxed md:text-right">
+            <p>총 입금 금액</p>
+            <p className="text-3xl md:text-4xl font-black text-white">₩{total.toLocaleString()}</p>
+            <p className="text-xs text-gray-500 mt-1">입금자명: 주문자 이름과 동일하게</p>
+          </div>
+        </div>
+      </div>
 
       <div className="grid md:grid-cols-[1fr_380px] gap-10">
         <form onSubmit={onSubmit} className="space-y-5">
@@ -140,14 +164,19 @@ export default function CheckoutPage() {
               placeholder="서울시 ..."
             />
           </div>
+          <div>
+            <label className="block text-xs text-gray-400 mb-2">상세 주소</label>
+            <input
+              value={addressDetail}
+              onChange={(e) => setAddressDetail(e.target.value)}
+              className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]"
+              placeholder="아파트/동 호수, 호수 등"
+            />
+          </div>
 
           <button
-            type="button"
+            type="submit"
             disabled={busy}
-            onClick={() => {
-              const form = document.querySelector('form') as HTMLFormElement | null;
-              if (form) form.requestSubmit();
-            }}
             className="btn-blood w-full py-4 rounded-sm mt-4 disabled:opacity-60"
           >
             {busy ? '주문 처리 중...' : '주문하기 (무통장입금)'}
@@ -177,10 +206,6 @@ export default function CheckoutPage() {
               <span>총 입금 금액</span>
               <span>₩{total.toLocaleString()}</span>
             </div>
-          </div>
-          <div className="mt-5 text-xs text-gray-500 leading-relaxed">
-            입금 계좌: {BANK.bank} {BANK.account} ({BANK.holder})<br />
-            입금자명은 주문자 이름과 동일하게 입금해 주세요.
           </div>
         </aside>
       </div>
