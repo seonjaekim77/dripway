@@ -13,7 +13,7 @@ export default function TrackPage() {
     setErr('');
     const oid = id.trim().toUpperCase();
     if (!oid) return;
-        const res = await fetch('/api/orders?id=' + encodeURIComponent(oid) + '&phone=' + encodeURIComponent());
+        const res = await fetch('/api/orders?id=' + encodeURIComponent(oid) + '&phone=' + encodeURIComponent(phone));
     if (!res.ok) {
       setErr('not found');
       return;
