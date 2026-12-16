@@ -5,13 +5,15 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const ids = (searchParams.get('ids') || '').split(',').filter(Boolean);
-  if (ids.length === 0) return NextResponse.json([]);
+  const email = (searchParams.get('email') || '').trim().toLowerCase();
+  if (!email) return NextResponse.json([]);
+
   const { data, error } = await supabaseAdmin
     .from('orders')
-    .select('id, created_at, items, total, status, tracking_company, tracking_no')
-    .in('id', ids)
+    .select('id, created_at, items, total, status, tracking_company, tracking_no, address')
+    .eq('email', email)
     .order('created_at', { ascending: false });
+
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data || []);
 }

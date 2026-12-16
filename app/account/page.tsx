@@ -7,24 +7,36 @@ import { useWishlist } from '@/lib/wishlist';
 import { products } from '@/lib/data';
 import WishlistButton from '@/app/components/WishlistButton';
 
+type OrderRow = {
+  id: string;
+  created_at: string;
+  total: number;
+  status: string;
+  tracking_company?: string | null;
+  tracking_no?: string | null;
+  address?: string | null;
+  items: { name: string; size: string; qty: number }[];
+};
+
 export default function AccountPage() {
   const { user, ready, logout } = useAuth();
   const { ids } = useWishlist();
   const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const list: string[] = JSON.parse(localStorage.getItem('dripway_order_ids') || '[]');
-    if (list.length === 0) {
+    if (!ready) return;
+    if (!user) {
+      setOrders([]);
       setLoaded(true);
       return;
     }
-    fetch('/api/orders/mine?ids=' + list.join(','))
+    fetch('/api/orders/mine?email=' + encodeURIComponent(user.email))
       .then((r) => r.json())
       .then((d) => setOrders(Array.isArray(d) ? d : []))
       .finally(() => setLoaded(true));
-  }, []);
+  }, [ready, user]);
 
   if (!ready) return <div className="pt-32 text-center text-gray-500">로딩...</div>;
 
@@ -76,7 +88,7 @@ export default function AccountPage() {
         <div className="border border-white/10 p-5">
           <p className="text-xs text-gray-500 mb-2">주문</p>
           <p className="text-2xl font-black">{orders.length}건</p>
-          <p className="text-[11px] text-gray-500 mt-2">이 기기 기준</p>
+          <p className="text-[11px] text-gray-500 mt-2">로그인 이메일 기준</p>
         </div>
       </div>
 
@@ -102,10 +114,15 @@ export default function AccountPage() {
                   <span className="text-xs border border-[#ff1e1e]/60 text-[#ff1e1e] px-2 py-0.5">{o.status}</span>
                 </div>
                 <div className="space-y-1 text-sm text-gray-300">
-                  {o.items.map((it: any, idx: number) => (
+                  {o.items.map((it, idx) => (
                     <p key={idx}>{it.name} / {it.size} / {it.qty}개</p>
                   ))}
                 </div>
+                {o.tracking_no && (
+                  <p className="text-xs text-gray-400 mt-2">
+                    배송: {o.tracking_company || '택배'} / {o.tracking_no}
+                  </p>
+                )}
                 <div className="border-t border-white/10 mt-3 pt-3 flex justify-between text-sm">
                   <span className="text-gray-500">상세·배송추적 보기 →</span>
                   <span className="font-bold">₩{o.total.toLocaleString()}</span>
