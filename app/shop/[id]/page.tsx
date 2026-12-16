@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { notFound } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { products } from '@/lib/data';
 import { useCart } from '@/lib/cart';
 import WishlistButton from '@/app/components/WishlistButton';
@@ -8,6 +9,7 @@ import WishlistButton from '@/app/components/WishlistButton';
 export default function ProductPage({ params }: { params: { id: string } }) {
   const product = products.find((p) => p.id === params.id);
   const { add } = useCart();
+  const router = useRouter();
   const [size, setSize] = useState<string>('');
   const [active, setActive] = useState(0);
 
@@ -24,6 +26,22 @@ export default function ProductPage({ params }: { params: { id: string } }) {
     alert('장바구니에 담았습니다.');
   }
 
+  function handleBuyNow() {
+    if (!size) {
+      alert('사이즈를 선택해 주세요.');
+      return;
+    }
+    const item = {
+      id: product!.id,
+      name: product!.name,
+      size: size,
+      qty: 1,
+      price: product!.price,
+    };
+    localStorage.setItem('dripway_buynow', JSON.stringify(item));
+    router.push('/checkout?buy=1');
+  }
+
   return (
     <div className="pt-24 max-w-7xl mx-auto px-6 pb-24">
       <nav className="text-xs text-gray-500 mb-8">
@@ -36,9 +54,7 @@ export default function ProductPage({ params }: { params: { id: string } }) {
               <button
                 key={i}
                 onClick={() => setActive(i)}
-                className={`w-16 h-16 overflow-hidden border transition ${
-                  active === i ? 'border-[#e50914]' : 'border-white/20 hover:border-white/50'
-                }`}
+                className={'w-16 h-16 overflow-hidden border transition ' + (active === i ? 'border-[#e50914]' : 'border-white/20 hover:border-white/50')}
               >
                 <img src={img} alt="" className="w-full h-full object-cover" />
               </button>
@@ -58,9 +74,7 @@ export default function ProductPage({ params }: { params: { id: string } }) {
               className="mt-1 p-2 border border-white/15 rounded-sm text-white/80 hover:text-[#ff1e1e]"
             />
           </div>
-          <span className="inline-block text-xs border border-[#ff1e1e]/60 text-[#ff1e1e] px-2 py-0.5 mb-6">
-            레플리카
-          </span>
+          <span className="inline-block text-xs border border-[#ff1e1e]/60 text-[#ff1e1e] px-2 py-0.5 mb-6">레플리카</span>
           <p className="text-2xl font-bold mb-8">₩{product.price.toLocaleString()}</p>
 
           <div className="mb-6">
@@ -70,11 +84,7 @@ export default function ProductPage({ params }: { params: { id: string } }) {
                 <button
                   key={s}
                   onClick={() => setSize(s)}
-                  className={`border px-4 py-2 text-sm transition ${
-                    size === s
-                      ? 'bg-[#e50914] text-white border-[#e50914] glow-blood'
-                      : 'border-white/30 hover:bg-white hover:text-black'
-                  }`}
+                  className={'border px-4 py-2 text-sm transition ' + (size === s ? 'bg-[#e50914] text-white border-[#e50914]' : 'border-white/30 hover:bg-white hover:text-black')}
                 >
                   {s}
                 </button>
@@ -85,7 +95,7 @@ export default function ProductPage({ params }: { params: { id: string } }) {
           <button onClick={handleAdd} className="btn-blood w-full py-4 mb-3 rounded-sm">
             장바구니에 담기
           </button>
-          <button className="btn-ghost w-full py-4 rounded-sm">
+          <button onClick={handleBuyNow} className="btn-ghost w-full py-4 rounded-sm">
             바로 구매하기
           </button>
 

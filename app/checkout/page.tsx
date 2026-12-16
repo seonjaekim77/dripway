@@ -1,27 +1,51 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import { useAuth } from '@/lib/auth';
 import { BANK } from '@/lib/bank';
 
+type BuyItem = { id: string; name: string; size: string; qty: number; price: number };
+
 export default function CheckoutPage() {
-  const { items, total: subtotal, clear, ready } = useCart();
+  const { items: cartItems, total: cartSubtotal, clear, ready } = useCart();
   const { user, ready: authReady, markCouponUsed, addPoints } = useAuth();
+  const search = useSearchParams();
+  const isBuyNow = search.get('buy') === '1';
+
+  const [buyItem, setBuyItem] = useState<BuyItem | null>(null);
+  const [buyLoaded, setBuyLoaded] = useState(false);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [addressDetail, setAddressDetail] = useState('');
-  const [couponInput, setCouponInput] = useState('');
+  const [couponOpen, setCouponOpen] = useState(false);
   const [couponApplied, setCouponApplied] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (isBuyNow) {
+      try {
+        const raw = localStorage.getItem('dripway_buynow');
+        setBuyItem(raw ? JSON.parse(raw) : null);
+      } catch {
+        setBuyItem(null);
+      }
+      setBuyLoaded(true);
+    } else {
+      setBuyLoaded(true);
+    }
+  }, [isBuyNow]);
 
   useEffect(() => {
     if (user) setName((n) => n || user.name || '');
   }, [user]);
 
-  if (!ready || !authReady) return <div className="pt-32 text-center text-gray-500">로딩...</div>;
+  if (!ready || !authReady || !buyLoaded) {
+    return <div className="pt-32 text-center text-gray-500">로딩...</div>;
+  }
 
   if (!user) {
     return (
@@ -32,10 +56,13 @@ export default function CheckoutPage() {
     );
   }
 
+  const items: BuyItem[] = isBuyNow ? (buyItem ? [buyItem] : []) : cartItems;
+  const subtotal = isBuyNow ? (buyItem ? buyItem.price * buyItem.qty : 0) : cartSubtotal;
+
   if (items.length === 0) {
     return (
       <div className="pt-32 text-center">
-        <p className="text-gray-400 mb-6">장바구니가 비어 있습니다.</p>
+        <p className="text-gray-400 mb-6">주문할 상품이 없습니다.</p>
         <Link href="/shop" className="btn-blood inline-block px-8 py-4">쇼핑하러 가기</Link>
       </div>
     );
@@ -44,21 +71,11 @@ export default function CheckoutPage() {
   const shipping = subtotal >= 50000 ? 0 : 3000;
   const discount = couponApplied ? Math.min(5000, subtotal) : 0;
   const total = subtotal + shipping - discount;
+  const hasCoupon = !!(user.coupon && !user.couponUsed);
 
-  function applyCoupon() {
-    if (!user) return;
-    const code = couponInput.trim().toUpperCase();
-    if (!code) return;
-    if (user.coupon === code && !user.couponUsed) {
-      setCouponApplied(true);
-      alert('쿠폰이 적용되었습니다. (5,000원 할인)');
-    } else if (user.couponUsed) {
-      setCouponApplied(false);
-      alert('이미 사용한 쿠폰입니다.');
-    } else {
-      setCouponApplied(false);
-      alert('사용할 수 없는 쿠폰입니다.');
-    }
+  function selectCoupon(use: boolean) {
+    setCouponApplied(use);
+    setCouponOpen(false);
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -111,7 +128,13 @@ export default function CheckoutPage() {
       localStorage.setItem('dripway_order_phone', phone.trim());
       const prev = JSON.parse(localStorage.getItem('dripway_order_ids') || '[]');
       localStorage.setItem('dripway_order_ids', JSON.stringify([data.id, ...prev]));
-      clear();
+
+      if (isBuyNow) {
+        localStorage.removeItem('dripway_buynow');
+      } else {
+        clear();
+      }
+
       window.location.href = '/order/' + data.id;
     } catch (err: any) {
       alert('주문 중 오류: ' + (err.message || ''));
@@ -167,16 +190,36 @@ export default function CheckoutPage() {
           </div>
 
           <div>
-            <label className="block text-xs text-gray-400 mb-2">쿠폰 코드</label>
-            <div className="flex gap-2">
-              <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)}
-                className="flex-1 bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="DRIP5000" />
-              <button type="button" onClick={applyCoupon} className="btn-ghost px-5 py-3 text-sm rounded-sm">적용</button>
-            </div>
-            {user.coupon && !user.couponUsed && (
-              <p className="text-[11px] text-gray-500 mt-2">보유 쿠폰: {user.coupon} (5,000원 할인)</p>
+            <label className="block text-xs text-gray-400 mb-2">쿠폰</label>
+            <button
+              type="button"
+              onClick={() => hasCoupon ? setCouponOpen((v) => !v) : alert('사용 가능한 쿠폰이 없습니다.')}
+              className="w-full flex justify-between items-center bg-neutral-950 border border-white/15 px-4 py-3 text-sm text-left hover:border-[#e50914] transition"
+            >
+              <span className={couponApplied ? 'text-[#ff1e1e]' : hasCoupon ? 'text-white' : 'text-gray-500'}>
+                {couponApplied
+                  ? user.coupon + ' 적용됨 (-₩5,000)'
+                  : hasCoupon
+                    ? '쿠폰 선택 (' + user.coupon + ')'
+                    : '사용 가능한 쿠폰 없음'}
+              </span>
+              <span className="text-gray-500 text-xs">▾</span>
+            </button>
+
+            {couponOpen && (
+              <div className="mt-2 border border-white/15 bg-neutral-950 p-3 space-y-2">
+                <div className="flex justify-between items-center text-sm">
+                  <div>
+                    <p className="font-semibold">{user.coupon}</p>
+                    <p className="text-[11px] text-gray-500">5,000원 할인 · 1회용</p>
+                  </div>
+                  <button type="button" onClick={() => selectCoupon(true)} className="btn-blood px-4 py-2 text-xs rounded-sm">적용</button>
+                </div>
+                {couponApplied && (
+                  <button type="button" onClick={() => selectCoupon(false)} className="text-xs text-gray-400 underline">적용 해제</button>
+                )}
+              </div>
             )}
-            {couponApplied && <p className="text-xs text-[#ff1e1e] mt-1">쿠폰 적용됨 (-₩5,000)</p>}
           </div>
 
           <button type="submit" disabled={busy} className="btn-blood w-full py-4 rounded-sm mt-4 disabled:opacity-60">
