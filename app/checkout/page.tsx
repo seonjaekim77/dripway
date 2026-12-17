@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCart } from '@/lib/cart';
@@ -8,7 +8,7 @@ import { BANK } from '@/lib/bank';
 
 type BuyItem = { id: string; name: string; size: string; qty: number; price: number };
 
-export default function CheckoutPage() {
+function CheckoutInner() {
   const { items: cartItems, total: cartSubtotal, clear, ready } = useCart();
   const { user, ready: authReady, markCouponUsed, addPoints } = useAuth();
   const search = useSearchParams();
@@ -33,10 +33,8 @@ export default function CheckoutPage() {
       } catch {
         setBuyItem(null);
       }
-      setBuyLoaded(true);
-    } else {
-      setBuyLoaded(true);
     }
+    setBuyLoaded(true);
   }, [isBuyNow]);
 
   useEffect(() => {
@@ -57,9 +55,7 @@ export default function CheckoutPage() {
   }
 
   const items: BuyItem[] = isBuyNow ? (buyItem ? [buyItem] : []) : cartItems;
-  const subtotal = isBuyNow
-    ? buyItem ? buyItem.price * buyItem.qty : 0
-    : cartSubtotal;
+  const subtotal = isBuyNow ? (buyItem ? buyItem.price * buyItem.qty : 0) : cartSubtotal;
 
   if (items.length === 0) {
     return (
@@ -106,11 +102,11 @@ export default function CheckoutPage() {
           phone: phone.trim(),
           email: u.email,
           address: fullAddress,
-          items: items,
-          subtotal: subtotal,
-          discount: discount,
-          shipping: shipping,
-          total: total,
+          items,
+          subtotal,
+          discount,
+          shipping,
+          total,
           coupon: couponApplied ? u.coupon : undefined,
         }),
       });
@@ -131,11 +127,8 @@ export default function CheckoutPage() {
       const prev = JSON.parse(localStorage.getItem('dripway_order_ids') || '[]');
       localStorage.setItem('dripway_order_ids', JSON.stringify([data.id, ...prev]));
 
-      if (isBuyNow) {
-        localStorage.removeItem('dripway_buynow');
-      } else {
-        clear();
-      }
+      if (isBuyNow) localStorage.removeItem('dripway_buynow');
+      else clear();
 
       window.location.href = '/order/' + data.id;
     } catch (err: any) {
@@ -191,7 +184,6 @@ export default function CheckoutPage() {
               className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="아파트/동 호수" />
           </div>
 
-          {/* 쿠폰 선택 */}
           <div>
             <label className="block text-xs text-gray-400 mb-2">쿠폰</label>
             <button
@@ -216,22 +208,10 @@ export default function CheckoutPage() {
                     <p className="font-semibold">{user.coupon}</p>
                     <p className="text-[11px] text-gray-500">5,000원 할인 · 1회용</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => selectCoupon(true)}
-                    className="btn-blood px-4 py-2 text-xs rounded-sm"
-                  >
-                    적용
-                  </button>
+                  <button type="button" onClick={() => selectCoupon(true)} className="btn-blood px-4 py-2 text-xs rounded-sm">적용</button>
                 </div>
                 {couponApplied && (
-                  <button
-                    type="button"
-                    onClick={() => selectCoupon(false)}
-                    className="text-xs text-gray-400 underline"
-                  >
-                    적용 해제
-                  </button>
+                  <button type="button" onClick={() => selectCoupon(false)} className="text-xs text-gray-400 underline">적용 해제</button>
                 )}
               </div>
             )}
@@ -266,5 +246,13 @@ export default function CheckoutPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<div className="pt-32 text-center text-gray-500">로딩...</div>}>
+      <CheckoutInner />
+    </Suspense>
   );
 }
