@@ -1,131 +1,113 @@
-'use client';
-import { useState } from 'react';
-import { notFound } from 'next/navigation';
-import { useRouter } from 'next/navigation';
-import { products } from '@/lib/data';
-import { useCart } from '@/lib/cart';
+import Link from 'next/link';
+import { products, brands, categories } from '@/lib/data';
 import WishlistButton from '@/app/components/WishlistButton';
 
-export default function ProductPage({ params }: { params: { id: string } }) {
-  const product = products.find((p) => p.id === params.id);
-  const { add } = useCart();
-  const router = useRouter();
-  const [size, setSize] = useState<string>('');
-  const [active, setActive] = useState(0);
+export default function ShopPage({
+  searchParams,
+}: {
+  searchParams: { brand?: string; category?: string; sort?: string };
+}) {
+  const activeBrand = searchParams.brand;
+  const activeCategory = searchParams.category;
+  const sort = searchParams.sort;
 
-  if (!product) notFound();
-
-  const gallery = product.images.length > 0 ? product.images : [product.image];
-
-  function handleAdd() {
-    if (!size) {
-      alert('사이즈를 선택해 주세요.');
-      return;
-    }
-    add(product!, size);
-    alert('장바구니에 담았습니다.');
-  }
-
-  function handleBuyNow() {
-    if (!size) {
-      alert('사이즈를 선택해 주세요.');
-      return;
-    }
-    const item = {
-      id: product!.id,
-      name: product!.name,
-      size: size,
-      qty: 1,
-      price: product!.price,
-    };
-    localStorage.setItem('dripway_buynow', JSON.stringify(item));
-    router.push('/checkout?buy=1');
-  }
+  let list = products;
+  if (activeBrand) list = list.filter((p) => p.brand === activeBrand);
+  if (activeCategory) list = list.filter((p) => p.category === activeCategory);
+  if (sort === 'price_asc') list = [...list].sort((a, b) => a.price - b.price);
+  if (sort === 'price_desc') list = [...list].sort((a, b) => b.price - a.price);
 
   return (
     <div className="pt-24 max-w-7xl mx-auto px-6 pb-24">
-      <nav className="text-xs text-gray-500 mb-8">
-        쇼핑 &gt; {product.brand} &gt; {product.name}
-      </nav>
-      <div className="grid md:grid-cols-2 gap-12">
-        <div className="flex gap-4">
-          <div className="hidden md:flex flex-col gap-2">
-            {gallery.map((img, i) => (
-              <button
-                key={i}
-                onClick={() => setActive(i)}
-                className={'w-16 h-16 overflow-hidden border transition ' + (active === i ? 'border-[#e50914]' : 'border-white/20 hover:border-white/50')}
-              >
-                <img src={img} alt="" className="w-full h-full object-cover" />
-              </button>
-            ))}
+      <div className="grid md:grid-cols-[220px_1fr] gap-12">
+        <aside className="space-y-8">
+          <div>
+            <p className="font-bold mb-3 text-sm">쇼핑하기</p>
+            <ul className="space-y-2 text-sm text-gray-400">
+              <li>
+                <Link href="/shop" className={!activeBrand && !activeCategory ? 'text-white' : 'hover:text-[#ff1e1e]'}>
+                  전체 상품
+                </Link>
+              </li>
+              <li>
+                <Link href="/shop?sort=price_asc" className="hover:text-[#ff1e1e]">가격 낮은순</Link>
+              </li>
+              <li>
+                <Link href="/shop?sort=price_desc" className="hover:text-[#ff1e1e]">가격 높은순</Link>
+              </li>
+            </ul>
           </div>
-          <div className="flex-1 aspect-square bg-neutral-900 overflow-hidden">
-            <img src={gallery[active]} alt={product.name} className="w-full h-full object-cover" />
+
+          <div>
+            <p className="font-bold mb-3 text-sm">브랜드</p>
+            <ul className="space-y-2 text-sm text-gray-400">
+              {brands.map((b) => (
+                <li key={b}>
+                  <Link
+                    href={'/shop?brand=' + encodeURIComponent(b)}
+                    className={
+                      'block px-2 py-1 rounded transition ' +
+                      (activeBrand === b ? 'bg-[#e50914] text-white font-bold' : 'hover:text-[#ff1e1e] hover:bg-white/5')
+                    }
+                  >
+                    {b}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+
+          <div>
+            <p className="font-bold mb-3 text-sm">카테고리</p>
+            <ul className="space-y-2 text-sm text-gray-400">
+              {categories.map((c) => (
+                <li key={c}>
+                  <Link
+                    href={'/shop?category=' + encodeURIComponent(c)}
+                    className={
+                      'block px-2 py-1 rounded transition ' +
+                      (activeCategory === c ? 'bg-[#e50914] text-white font-bold' : 'hover:text-[#ff1e1e] hover:bg-white/5')
+                    }
+                  >
+                    {c}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
 
         <div>
-          <p className="text-sm text-gray-400 mb-1">{product.brand}</p>
-          <div className="flex items-start justify-between gap-4 mb-3">
-            <h1 className="text-3xl font-black">{product.name}</h1>
-            <WishlistButton
-              id={product.id}
-              className="mt-1 p-2 border border-white/15 rounded-sm text-white/80 hover:text-[#ff1e1e]"
-            />
+          <div className="flex justify-between items-center mb-8">
+            <h1 className="text-2xl font-black">
+              {(activeBrand ? activeBrand : activeCategory ? activeCategory : '전체 상품') + ' (' + list.length + ')'}
+            </h1>
+            <Link href="/shop" className="text-xs text-gray-500 hover:text-[#ff1e1e]">필터 초기화</Link>
           </div>
-          <span className="inline-block text-xs border border-[#ff1e1e]/60 text-[#ff1e1e] px-2 py-0.5 mb-6">레플리카</span>
-          <p className="text-2xl font-bold mb-8">₩{product.price.toLocaleString()}</p>
 
-          <div className="mb-6">
-            <p className="text-sm mb-2">사이즈</p>
-            <div className="flex gap-2">
-              {product.sizes.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setSize(s)}
-                  className={'border px-4 py-2 text-sm transition ' + (size === s ? 'bg-[#e50914] text-white border-[#e50914]' : 'border-white/30 hover:bg-white hover:text-black')}
-                >
-                  {s}
-                </button>
+          {list.length === 0 ? (
+            <div className="py-24 text-center text-gray-500">해당 조건의 상품이 없습니다.</div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {list.map((p) => (
+                <Link key={p.id} href={'/shop/' + p.id} className="group">
+                  <div className="aspect-square bg-neutral-900 mb-3 relative overflow-hidden border border-white/10 rounded-sm card-hover">
+                    <img src={p.image} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition" />
+                    <WishlistButton
+                      id={p.id}
+                      className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/50 backdrop-blur text-white/80 hover:text-[#ff1e1e]"
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500">{p.brand}</p>
+                  <p className="font-medium text-sm">{p.name}</p>
+                  <div className="flex items-center justify-between mt-1">
+                    <p className="font-bold">₩{p.price.toLocaleString()}</p>
+                    <span className="text-[10px] border border-[#ff1e1e]/60 text-[#ff1e1e] px-1.5 py-0.5">레플리카</span>
+                  </div>
+                </Link>
               ))}
             </div>
-          </div>
-
-          <button onClick={handleAdd} className="btn-blood w-full py-4 mb-3 rounded-sm">
-            장바구니에 담기
-          </button>
-          <button onClick={handleBuyNow} className="btn-ghost w-full py-4 rounded-sm">
-            바로 구매하기
-          </button>
-
-          <div className="mt-10 space-y-4 text-sm">
-            <details className="border-b border-white/10 pb-4">
-              <summary className="cursor-pointer font-medium">상품 상세 정보</summary>
-              <p className="mt-3 text-gray-400">{product.description}</p>
-              <p className="mt-2 text-gray-400">소재: {product.material}</p>
-            </details>
-            <details className="border-b border-white/10 pb-4">
-              <summary className="cursor-pointer font-medium">사이즈 가이드</summary>
-              <p className="mt-3 text-gray-400">
-                S: 총장 68 / 어깨 52 / 가슴 110
-                <br />
-                M: 총장 71 / 어깨 54 / 가슴 116
-                <br />
-                L: 총장 74 / 어깨 56 / 가슴 122
-                <br />
-                XL: 총장 77 / 어깨 58 / 가슴 128
-              </p>
-            </details>
-            <details className="border-b border-white/10 pb-4">
-              <summary className="cursor-pointer font-medium">배송 및 교환/반품 안내</summary>
-              <p className="mt-3 text-gray-400">
-                배송비 3,000원 / 5만원 이상 무료배송
-                <br />
-                교환/반품: 수령 후 7일 이내
-              </p>
-            </details>
-          </div>
+          )}
         </div>
       </div>
     </div>
