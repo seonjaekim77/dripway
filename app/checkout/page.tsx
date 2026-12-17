@@ -57,7 +57,9 @@ export default function CheckoutPage() {
   }
 
   const items: BuyItem[] = isBuyNow ? (buyItem ? [buyItem] : []) : cartItems;
-  const subtotal = isBuyNow ? (buyItem ? buyItem.price * buyItem.qty : 0) : cartSubtotal;
+  const subtotal = isBuyNow
+    ? buyItem ? buyItem.price * buyItem.qty : 0
+    : cartSubtotal;
 
   if (items.length === 0) {
     return (
@@ -189,6 +191,7 @@ export default function CheckoutPage() {
               className="w-full bg-neutral-950 border border-white/15 px-4 py-3 text-sm outline-none focus:border-[#e50914]" placeholder="아파트/동 호수" />
           </div>
 
+          {/* 쿠폰 선택 */}
           <div>
             <label className="block text-xs text-gray-400 mb-2">쿠폰</label>
             <button
@@ -213,10 +216,22 @@ export default function CheckoutPage() {
                     <p className="font-semibold">{user.coupon}</p>
                     <p className="text-[11px] text-gray-500">5,000원 할인 · 1회용</p>
                   </div>
-                  <button type="button" onClick={() => selectCoupon(true)} className="btn-blood px-4 py-2 text-xs rounded-sm">적용</button>
+                  <button
+                    type="button"
+                    onClick={() => selectCoupon(true)}
+                    className="btn-blood px-4 py-2 text-xs rounded-sm"
+                  >
+                    적용
+                  </button>
                 </div>
                 {couponApplied && (
-                  <button type="button" onClick={() => selectCoupon(false)} className="text-xs text-gray-400 underline">적용 해제</button>
+                  <button
+                    type="button"
+                    onClick={() => selectCoupon(false)}
+                    className="text-xs text-gray-400 underline"
+                  >
+                    적용 해제
+                  </button>
                 )}
               </div>
             )}
